@@ -125,8 +125,8 @@
       </div>
       <div class="customRow" id="customRow"></div>
       <div class="customForm" id="customForm" hidden>
-        <label>来る <input type="time" id="customStart" step="1800"></label>
-        <label>帰る <input type="time" id="customEnd" step="1800"></label>
+        <label>出勤 <input type="time" id="customStart" step="1800"></label>
+        <label>退勤 <input type="time" id="customEnd" step="1800"></label>
         <button type="button" id="customMake">作る</button><button type="button" class="cancel" id="customCancel">やめる</button>
       </div>
       <div class="bulkNote" id="bulkNote">祝日は「祝」を選んだときだけ入ります。入れたあと、下の「個別に入れる・直す」で1日ずつ直せます。</div>
@@ -287,7 +287,7 @@
         done('')
       }))
       const openMore = () => {
-        more.innerHTML = `<label>来られる <input type="time" step="1800" class="start"></label><label>帰る <input type="time" step="1800" class="end"></label><input type="text" class="memo" maxlength="100" placeholder="メモ（例：授業のあと）">`
+        more.innerHTML = `<label>出勤 <input type="time" step="1800" class="start"></label><label>退勤 <input type="time" step="1800" class="end"></label><input type="text" class="memo" maxlength="100" placeholder="メモ（例：授業のあと）">`
         const startInput = more.querySelector('.start'), endInput = more.querySelector('.end'), memoInput = more.querySelector('.memo')
         startInput.value = (state[key] && state[key].start) || ''
         endInput.value = (state[key] && state[key].end) || ''
@@ -373,8 +373,8 @@
     $('customCancel').addEventListener('click', () => { $('customForm').hidden = true })
     $('customMake').addEventListener('click', () => {
       const start = $('customStart').value, end = $('customEnd').value
-      if (!start || !end) { note('来る時間と帰る時間を、両方入れてください。'); return }
-      if (start === end) { note('来る時間と帰る時間が同じです。'); return }
+      if (!start || !end) { note('出勤と退勤の時間を、両方入れてください。'); return }
+      if (start === end) { note('出勤と退勤の時間が同じです。'); return }
       if (!customs.some((c) => c.start === start && c.end === end)) customs.push({ start, end })
       keepCustoms(); paintCustoms()
       $('customForm').hidden = true; $('customStart').value = ''; $('customEnd').value = ''
