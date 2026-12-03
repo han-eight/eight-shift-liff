@@ -72,6 +72,17 @@
     .bulkKinds button[data-kind="B"] { background: var(--b); border-color: #75ace3; }
     .bulkKinds button[data-kind="AB"] { background: var(--ab); border-color: #dc73ad; }
     .bulkKinds button[data-kind="休み"] { background: var(--off); border-color: #9aa5a3; color: var(--red); }
+    .customRow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .custom { display: inline-flex; align-items: stretch; border: 1px solid #b9a7d9; border-radius: 6px; background: #f1ecfa; overflow: hidden; }
+    .custom .use { height: 38px; padding: 0 10px; border: 0; background: none; color: #4b3a78; font-size: 14px; font-weight: 700; }
+    .custom .del { width: 30px; border: 0; border-left: 1px solid #d9cdee; background: none; color: #8a7bab; font-size: 14px; }
+    .customAdd { height: 38px; padding: 0 12px; border: 1px dashed var(--brand); border-radius: 6px; color: var(--brand); background: #fff; font-size: 13px; font-weight: 700; }
+    .customForm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; padding: 10px; border-radius: 8px; background: #f6f7f4; font-size: 13px; color: var(--sub); }
+    .customForm input { height: 36px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; font-size: 15px; font-family: inherit; }
+    .customForm button { height: 36px; padding: 0 14px; border: 0; border-radius: 6px; color: #fff; background: var(--brand); font-size: 14px; font-weight: 700; }
+    .customForm .cancel { color: var(--sub); background: none; }
+    .timeTag { display: block; margin-top: 4px; padding: 2px 4px; border-radius: 4px; background: #f1ecfa; font-size: 11px; font-style: normal; font-weight: 700; color: #4b3a78; line-height: 1.3; }
+    .timeTag:empty { display: none; }
     .bulkNote { margin-top: 8px; font-size: 12px; color: var(--sub); min-height: 1em; }
     .bulkNote.ok { color: #1d6674; font-weight: 700; }
     [hidden] { display: none !important; }
@@ -111,6 +122,12 @@
       <div class="bulkStep">② 何を入れる</div>
       <div class="bulkKinds" id="bulkKinds">
         <button type="button" data-kind="A">A</button><button type="button" data-kind="B">B</button><button type="button" data-kind="AB">AB</button><button type="button" data-kind="休み">休み</button><button type="button" data-kind="">消す</button>
+      </div>
+      <div class="customRow" id="customRow"></div>
+      <div class="customForm" id="customForm" hidden>
+        <label>来る <input type="time" id="customStart" step="1800"></label>
+        <label>帰る <input type="time" id="customEnd" step="1800"></label>
+        <button type="button" id="customMake">作る</button><button type="button" class="cancel" id="customCancel">やめる</button>
       </div>
       <div class="bulkNote" id="bulkNote">祝日は「祝」を選んだときだけ入ります。入れたあと、下の「個別に入れる・直す」で1日ずつ直せます。</div>
     </div>
@@ -243,22 +260,29 @@
       const holiday = DATA.holidays.includes(key)
       const row = document.createElement('div')
       row.className = 'day'
-      row.innerHTML = `<div class="date ${day === 0 || holiday ? 'sun' : day === 6 ? 'sat' : ''}"><strong>${md(key)}</strong><span>${week[day]}${holiday ? '・祝' : ''}</span></div>
+      row.innerHTML = `<div class="date ${day === 0 || holiday ? 'sun' : day === 6 ? 'sat' : ''}"><strong>${md(key)}</strong><span>${week[day]}${holiday ? '・祝' : ''}</span><em class="timeTag"></em></div>
         <div class="choices">${kinds.map((kind) => `<button type="button" data-kind="${kind}">${kind}</button>`).join('')}</div>
         <div class="more"><button type="button" class="toggle">＋ 時間・メモ</button></div>`
       days.appendChild(row)
       const more = row.querySelector('.more')
       const paint = () => {
         const current = state[key]
-        row.querySelectorAll('.choices button').forEach((button) => button.classList.toggle('on', Boolean(current && current.kind === button.dataset.kind)))
+        // 自分の時間の日は、A・B・ABのボタンは光らせない（時間だけ出す）
+        const own = Boolean(current && current.kind !== '休み' && current.start && current.end)
+        row.querySelectorAll('.choices button').forEach((button) => button.classList.toggle('on', Boolean(current && current.kind === button.dataset.kind && !own)))
         // 休みの日は時間の欄を出さない（メモだけ）
         row.querySelectorAll('.more label').forEach((label) => { label.style.display = current && current.kind === '休み' ? 'none' : '' })
+        // 自分の時間（A・B・ABの決まった時間とちがう）なら、日付の下に時間を出す
+        row.querySelector('.timeTag').textContent = current && current.kind !== '休み' && current.start && current.end ? `${current.start}〜${current.end}` : ''
+        // 「時間・メモ」を開いているときは、欄の中身も今の状態にそろえる
+        const startInput = more.querySelector('.start'), endInput = more.querySelector('.end')
+        if (startInput) { startInput.value = (current && current.start) || ''; endInput.value = (current && current.end) || '' }
         updateCount()
       }
       row.querySelectorAll('.choices button').forEach((button) => button.addEventListener('click', () => {
         // もう一度押すと取り消し（何も選ばない＝出られる）
-        if (state[key] && state[key].kind === button.dataset.kind) delete state[key]
-        else state[key] = Object.assign({}, state[key], { kind: button.dataset.kind })
+        if (state[key] && state[key].kind === button.dataset.kind && !(state[key].start && state[key].end)) delete state[key]
+        else state[key] = { kind: button.dataset.kind, memo: (state[key] && state[key].memo) || '' }
         paint()
         done('')
       }))
@@ -302,19 +326,69 @@
     $('bulkKinds').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
       if (!picked.size) { note('先に①で曜日を選んでください。'); return }
       const kind = b.dataset.kind
-      const targets = DATA.dates.filter((key) => {
-        const holiday = DATA.holidays.includes(key)
-        return picked.has(holiday ? 'h' : String(new Date(`${key}T12:00:00`).getDay()))
-      })
+      const targets = pickedDates()
       targets.forEach((key) => {
         if (!kind) delete state[key]
-        else state[key] = Object.assign({}, state[key], { kind })
+        else state[key] = { kind, memo: (state[key] && state[key].memo) || '' }
         painters[key] && painters[key]()
       })
-      const names = order.filter((d) => picked.has(String(d))).map(label).join('・')
-      note(targets.length ? `${names} の ${targets.length}日を「${kind || '何も押していない'}」にしました。` : 'その曜日の日はありません。', targets.length > 0)
-      done('')
+      report(targets, kind || '何も押していない')
     }))
+    const pickedDates = () => DATA.dates.filter((key) => {
+      const holiday = DATA.holidays.includes(key)
+      return picked.has(holiday ? 'h' : String(new Date(`${key}T12:00:00`).getDay()))
+    })
+    const report = (targets, what) => {
+      const names = order.filter((d) => picked.has(String(d))).map(label).join('・')
+      note(targets.length ? `${names} の ${targets.length}日を「${what}」にしました。` : 'その曜日の日はありません。', targets.length > 0)
+      done('')
+    }
+
+    // 自分の時間：A・B・ABの時間で出られない人が「18:00〜22:00」のようなボタンを作れる
+    // （作ったボタンはこのスマホに覚えておく。覚えられないときは、その回だけ使える）
+    const STORE_KEY = 'eightShift.customTimes'
+    let customs = []
+    try { customs = JSON.parse(localStorage.getItem(STORE_KEY) || '[]').filter((c) => c && c.start && c.end) } catch (error) { customs = [] }
+    const keepCustoms = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(customs)) } catch (error) {} }
+    const paintCustoms = () => {
+      $('customRow').innerHTML = customs.map((c, i) => `<span class="custom"><button type="button" class="use" data-i="${i}">${c.start}〜${c.end}</button><button type="button" class="del" data-i="${i}" aria-label="消す">×</button></span>`).join('') +
+        '<button type="button" class="customAdd" id="customAdd">＋ 自分の時間を作る</button>'
+      $('customRow').querySelectorAll('.use').forEach((b) => b.addEventListener('click', () => {
+        if (!picked.size) { note('先に①で曜日を選んでください。'); return }
+        const c = customs[Number(b.dataset.i)]
+        const targets = pickedDates()
+        targets.forEach((key) => {
+          state[key] = { kind: kindFor(c.start, c.end), start: c.start, end: c.end, memo: (state[key] && state[key].memo) || '' }
+          painters[key] && painters[key]()
+        })
+        report(targets, `${c.start}〜${c.end}`)
+      }))
+      $('customRow').querySelectorAll('.del').forEach((b) => b.addEventListener('click', () => {
+        const c = customs[Number(b.dataset.i)]
+        if (!confirm(`「${c.start}〜${c.end}」のボタンを消しますか？（もう入れた日はそのままです）`)) return
+        customs.splice(Number(b.dataset.i), 1); keepCustoms(); paintCustoms()
+      }))
+      $('customAdd').addEventListener('click', () => { $('customForm').hidden = false; $('customStart').focus() })
+    }
+    $('customCancel').addEventListener('click', () => { $('customForm').hidden = true })
+    $('customMake').addEventListener('click', () => {
+      const start = $('customStart').value, end = $('customEnd').value
+      if (!start || !end) { note('来る時間と帰る時間を、両方入れてください。'); return }
+      if (start === end) { note('来る時間と帰る時間が同じです。'); return }
+      if (!customs.some((c) => c.start === start && c.end === end)) customs.push({ start, end })
+      keepCustoms(); paintCustoms()
+      $('customForm').hidden = true; $('customStart').value = ''; $('customEnd').value = ''
+      note(`「${start}〜${end}」のボタンを作りました。①で曜日を選んで押すと入ります。`, true)
+    })
+    paintCustoms()
+  }
+
+  // 自分の時間を、お店のA・B・ABのどれに近いかで分ける（シフトツールでの目安。時間はそのまま送る）
+  function kindFor(start, end) {
+    const A = DATA.times.A, B = DATA.times.B
+    if (start >= B[0]) return 'B'
+    if (end > start && end <= A[1]) return 'A'
+    return 'AB'
   }
 
   function updateCount() {
