@@ -88,6 +88,7 @@
     .dayCustoms button.on { background: #f1ecfa; border-color: #7b62b3; box-shadow: inset 0 0 0 1px #7b62b3; }
     .timeTag { display: block; margin-top: 4px; padding: 2px 4px; border-radius: 4px; background: #f1ecfa; font-size: 11px; font-style: normal; font-weight: 700; color: #4b3a78; line-height: 1.3; }
     .timeTag:empty { display: none; }
+    .resetAll { margin-top: 12px; padding: 8px 14px; border: 1px solid #e3b4ad; border-radius: 6px; color: var(--red); background: #fff; font-size: 13px; font-weight: 700; }
     .bulkNote { margin-top: 8px; font-size: 12px; color: var(--sub); min-height: 1em; }
     .bulkNote.ok { color: #1d6674; font-weight: 700; }
     [hidden] { display: none !important; }
@@ -135,6 +136,7 @@
         <button type="button" id="customMake">作る</button><button type="button" class="cancel" id="customCancel">やめる</button>
       </div>
       <div class="bulkNote" id="bulkNote">祝日は「祝」を選んだときだけ入ります。入れたあと、下の「個別に入れる・直す」で1日ずつ直せます。</div>
+      <button type="button" class="resetAll" id="resetAll">全部リセット</button>
     </div>
     <div class="card">
       <div class="bulkTitle">個別に入れる・直す</div>
@@ -404,6 +406,17 @@
       note(`「${start}〜${end}」のボタンを作りました。①で曜日を選んで押すと入ります。`, true)
     })
     paintCustoms()
+
+    // 全部リセット：この期間に入れたものを全部消して、何も押していない状態に戻す
+    $('resetAll').addEventListener('click', () => {
+      if (!Object.keys(state).length) { note('まだ何も入っていません。'); return }
+      if (!confirm('この期間に入れたもの（パターン・時間・メモ）を全部消します。よろしいですか？\n（「送信する」を押すまでは、前に送った希望はそのままです）')) return
+      Object.keys(state).forEach((key) => { delete state[key] })
+      document.querySelectorAll('.more .memo').forEach((input) => { input.value = '' })
+      Object.values(painters).forEach((paint) => paint())
+      note('全部消しました。入れ直して「送信する」を押してください。', true)
+      done('')
+    })
   }
 
   // 自分の時間を、お店のA・B・ABのどれに近いかで分ける（シフトツールでの目安。時間はそのまま送る）
