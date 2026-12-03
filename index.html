@@ -40,7 +40,8 @@
     .more { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--sub); }
     .more input { height: 32px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; }
     .more input[type="text"] { flex: 1; min-width: 140px; }
-    .toggle { border: 0; background: none; color: var(--brand); font-size: 12px; padding: 0; }
+    .mini { margin-bottom: 4px; font-size: 11px; font-weight: 700; color: var(--sub); }
+    .more .mini { flex-basis: 100%; margin: 2px 0 0; }
     .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: #fff; }
     .bar .inner { max-width: 560px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
     .bar .count { flex: 1; font-size: 12px; color: var(--sub); }
@@ -261,8 +262,8 @@
       const row = document.createElement('div')
       row.className = 'day'
       row.innerHTML = `<div class="date ${day === 0 || holiday ? 'sun' : day === 6 ? 'sat' : ''}"><strong>${md(key)}</strong><span>${week[day]}${holiday ? '・祝' : ''}</span><em class="timeTag"></em></div>
-        <div class="choices">${kinds.map((kind) => `<button type="button" data-kind="${kind}">${kind}</button>`).join('')}</div>
-        <div class="more"><button type="button" class="toggle">＋ 時間・メモ</button></div>`
+        <div class="pick"><div class="mini">パターン</div><div class="choices">${kinds.map((kind) => `<button type="button" data-kind="${kind}">${kind}</button>`).join('')}</div></div>
+        <div class="more"></div>`
       days.appendChild(row)
       const more = row.querySelector('.more')
       const paint = () => {
@@ -287,7 +288,7 @@
         done('')
       }))
       const openMore = () => {
-        more.innerHTML = `<label>出勤 <input type="time" step="1800" class="start"></label><label>退勤 <input type="time" step="1800" class="end"></label><input type="text" class="memo" maxlength="100" placeholder="メモ（例：授業のあと）">`
+        more.innerHTML = `<div class="mini">時間・メモ</div><label>出勤 <input type="time" step="1800" class="start"></label><label>退勤 <input type="time" step="1800" class="end"></label><input type="text" class="memo" maxlength="100" placeholder="メモ（例：授業のあと）">`
         const startInput = more.querySelector('.start'), endInput = more.querySelector('.end'), memoInput = more.querySelector('.memo')
         startInput.value = (state[key] && state[key].start) || ''
         endInput.value = (state[key] && state[key].end) || ''
@@ -296,9 +297,9 @@
         ;[startInput, endInput, memoInput].forEach((input) => input.addEventListener('change', keep))
         paint()
       }
-      more.querySelector('.toggle').addEventListener('click', openMore)
       painters[key] = paint
-      if (state[key] && (state[key].memo || (state[key].start && ![DATA.times.A[0], DATA.times.B[0]].includes(state[key].start)))) openMore()
+      // 時間・メモの欄は、はじめから出しておく
+      openMore()
       paint()
     })
     setupBulk()
