@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>EIGHT SHIFT 希望提出</title>
+  <!--
+    EIGHT SHIFT 希望提出（LIFF＝LINEの中で開く画面）
+    ・この画面は GitHub Pages に置く。データのやりとりは Google の受け付けプログラム（Code.gs の doPost）。
+    ・ここには秘密の情報は書かない（LIFF ID と受け付けのURLは、人に見られても大丈夫なもの）。
+  -->
+  <script>
+    const LIFF_ID = 'LIFF_ID_HERE'
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwMsyDpCQm1x5h8JekV4fQWD86UgrCQ39iD5mjKDTqaR0SNYp2m-wZi4Eyan7yBD4cs/exec'
+  </script>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js" charset="utf-8"></script>
+  <style>
+    :root { --ink: #1d2a30; --sub: #6b7c80; --line: #dfe5e3; --brand: #1d6674; --a: #fff0e7; --b: #e8f2ff; --ab: #fce6f3; --off: #f1f2f2; --red: #c4553c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: #f4f5f2; font-family: 'Hiragino Sans', 'Noto Sans JP', sans-serif; font-size: 15px; }
+    .wrap { max-width: 560px; margin: 0 auto; padding: 16px 16px 110px; }
+    h1 { margin: 8px 0 4px; font-size: 20px; }
+    .sub { color: var(--sub); font-size: 13px; line-height: 1.7; }
+    .card { margin-top: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; font-size: 12px; color: var(--sub); }
+    .day { display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+    .day:first-child { border-top: 0; }
+    .date strong { display: block; font-size: 15px; }
+    .date span { font-size: 12px; color: var(--sub); }
+    .date.sat span, .date.sat strong { color: #2b6cb0; }
+    .date.sun span, .date.sun strong { color: var(--red); }
+    .choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .choices button { height: 40px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: #fff; font-size: 14px; font-weight: 700; }
+    .choices button.on[data-kind="A"] { background: var(--a); border-color: #e7aa77; }
+    .choices button.on[data-kind="B"] { background: var(--b); border-color: #75ace3; }
+    .choices button.on[data-kind="AB"] { background: var(--ab); border-color: #dc73ad; }
+    .choices button.on[data-kind="休み"] { background: var(--off); border-color: #9aa5a3; color: var(--red); }
+    .more { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--sub); }
+    .more input { height: 32px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; }
+    .more input[type="text"] { flex: 1; min-width: 140px; }
+    .toggle { border: 0; background: none; color: var(--brand); font-size: 12px; padding: 0; }
+    .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: #fff; }
+    .bar .inner { max-width: 560px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+    .bar .count { flex: 1; font-size: 12px; color: var(--sub); }
+    .send { padding: 12px 22px; border: 0; border-radius: 8px; color: #fff; background: var(--brand); font-size: 16px; font-weight: 700; }
+    .send:disabled { opacity: .5; }
+    .done { margin-top: 10px; padding: 10px 12px; border-radius: 8px; color: #1d6674; background: #e7f4ef; font-size: 14px; display: none; }
+    .done.error { color: var(--red); background: #fbecea; }
+    .retry { margin-top: 16px; padding: 12px 18px; border: 0; border-radius: 8px; color: #fff; background: var(--brand); font-size: 15px; font-weight: 700; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="title">EIGHT SHIFT 希望提出</h1>
+  <p class="sub" id="lead">読み込んでいます…</p>
+  <div id="message" hidden><p class="sub" id="messageText"></p><button class="retry" id="retry" hidden>もう一度開く</button></div>
+  <div id="form" hidden>
+    <div class="card">
+      <div class="sub">出られる日は A・B・AB を、休みたい日は「休み」を押してください。<strong>何も押さない日は「出られる」として扱います。</strong></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="card" id="days"></div>
+    <div class="done" id="done"></div>
+  </div>
+</div>
+<div class="bar" id="bar" hidden><div class="inner"><span class="count" id="count"></span><button class="send" id="send">送信する</button></div></div>
+<script>
+  const week = ['日', '月', '火', '水', '木', '金', '土']
+  const kinds = ['A', 'B', 'AB', '休み']
+  const state = {}
+  let DATA = null
+  const $ = (id) => document.getElementById(id)
+  const md = (key) => `${Number(key.slice(5, 7))}/${Number(key.slice(8))}`
+
+  // 招待コード：ふつうは ?invite=… で来る。LIFF の都合で liff.state の中に入って来ることもある
+  function inviteCode() {
+    const params = new URLSearchParams(location.search)
+    if (params.get('invite')) return params.get('invite')
+    const inner = params.get('liff.state')
+    if (inner) return new URLSearchParams(inner.replace(/^[^?]*\?/, '')).get('invite') || ''
+    return ''
+  }
+
+  function showMessage(title, text, canRetry) {
+    $('title').textContent = title
+    $('lead').hidden = true
+    $('form').hidden = true
+    $('bar').hidden = true
+    $('message').hidden = false
+    $('messageText').textContent = text
+    $('retry').hidden = !canRetry
+  }
+
+  // Google の受け付けプログラムとやりとりする（text/plain で送ると、ブラウザの事前確認がいらない）
+  async function call(action, extra) {
+    const response = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, idToken: liff.getIDToken() }, extra)) })
+    const result = await response.json()
+    if (!result.ok && result.retryLogin) { liff.logout(); liff.login({ redirectUri: location.href }); throw new Error('もう一度LINEで確認しています…') }
+    if (!result.ok) throw new Error(result.error || 'うまくいきませんでした。')
+    return result.data
+  }
+
+  async function start() {
+    try {
+      if (!LIFF_ID || LIFF_ID === 'LIFF_ID_HERE') throw new Error('まだ準備中です（LIFF IDが入っていません）。')
+      await liff.init({ liffId: LIFF_ID })
+      if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return }
+      DATA = await call('load', { invite: inviteCode() })
+      render()
+    } catch (error) {
+      showMessage('うまく開けませんでした', error.message || String(error), true)
+    }
+  }
+
+  function render() {
+    Object.keys(DATA.existing).forEach((date) => { const row = DATA.existing[date]; state[date] = { kind: row.kind, start: row.start, end: row.end, memo: row.memo } })
+    $('title').textContent = `${DATA.name}さんのシフト希望`
+    $('lead').textContent = `${DATA.store}　${md(DATA.period.start)}〜${md(DATA.period.end)}　締め切り ${md(DATA.deadline)}（締め切りまでは何回でも直せます）`
+    $('legend').innerHTML = `<span>A ${DATA.times.A.join('〜')}</span><span>B ${DATA.times.B.join('〜')}</span><span>AB 通し</span>`
+    $('form').hidden = false
+    $('bar').hidden = false
+    const days = $('days')
+    DATA.dates.forEach((key) => {
+      const day = new Date(`${key}T12:00:00`).getDay()
+      const holiday = DATA.holidays.includes(key)
+      const row = document.createElement('div')
+      row.className = 'day'
+      row.innerHTML = `<div class="date ${day === 0 || holiday ? 'sun' : day === 6 ? 'sat' : ''}"><strong>${md(key)}</strong><span>${week[day]}${holiday ? '・祝' : ''}</span></div>
+        <div class="choices">${kinds.map((kind) => `<button type="button" data-kind="${kind}">${kind}</button>`).join('')}</div>
+        <div class="more"><button type="button" class="toggle">＋ 時間・メモ</button></div>`
+      days.appendChild(row)
+      const more = row.querySelector('.more')
+      const paint = () => {
+        const current = state[key]
+        row.querySelectorAll('.choices button').forEach((button) => button.classList.toggle('on', Boolean(current && current.kind === button.dataset.kind)))
+        // 休みの日は時間の欄を出さない（メモだけ）
+        row.querySelectorAll('.more label').forEach((label) => { label.style.display = current && current.kind === '休み' ? 'none' : '' })
+        updateCount()
+      }
+      row.querySelectorAll('.choices button').forEach((button) => button.addEventListener('click', () => {
+        // もう一度押すと取り消し（何も選ばない＝出られる）
+        if (state[key] && state[key].kind === button.dataset.kind) delete state[key]
+        else state[key] = Object.assign({}, state[key], { kind: button.dataset.kind })
+        paint()
+        done('')
+      }))
+      const openMore = () => {
+        more.innerHTML = `<label>来られる <input type="time" step="1800" class="start"></label><label>帰る <input type="time" step="1800" class="end"></label><input type="text" class="memo" maxlength="100" placeholder="メモ（例：授業のあと）">`
+        const startInput = more.querySelector('.start'), endInput = more.querySelector('.end'), memoInput = more.querySelector('.memo')
+        startInput.value = (state[key] && state[key].start) || ''
+        endInput.value = (state[key] && state[key].end) || ''
+        memoInput.value = (state[key] && state[key].memo) || ''
+        const keep = () => { state[key] = Object.assign({ kind: (state[key] && state[key].kind) || 'A' }, state[key], { start: startInput.value, end: endInput.value, memo: memoInput.value }); paint(); done('') }
+        ;[startInput, endInput, memoInput].forEach((input) => input.addEventListener('change', keep))
+        paint()
+      }
+      more.querySelector('.toggle').addEventListener('click', openMore)
+      if (state[key] && (state[key].memo || (state[key].start && ![DATA.times.A[0], DATA.times.B[0]].includes(state[key].start)))) openMore()
+      paint()
+    })
+  }
+
+  function updateCount() {
+    const values = Object.values(state)
+    const work = values.filter((value) => value.kind !== '休み').length
+    const off = values.filter((value) => value.kind === '休み').length
+    $('count').textContent = `出勤 ${work}日・休み ${off}日・何も押していない日 ${DATA.dates.length - work - off}日（出られる）`
+  }
+  function done(text, error) {
+    const box = $('done')
+    box.style.display = text ? 'block' : 'none'
+    box.className = error ? 'done error' : 'done'
+    box.textContent = text
+  }
+
+  $('send').addEventListener('click', async () => {
+    const button = $('send')
+    button.disabled = true
+    button.textContent = '送信中…'
+    try {
+      const entries = Object.keys(state).map((date) => Object.assign({ date }, state[date]))
+      const result = await call('save', { entries })
+      done(`送信しました（${result.savedAt}）。締め切りまでは、また開いて直せます。`)
+    } catch (error) {
+      done(`送れませんでした：${error.message || error}`, true)
+    } finally {
+      button.disabled = false
+      button.textContent = '送信する'
+      window.scrollTo(0, document.body.scrollHeight)
+    }
+  })
+  $('retry').addEventListener('click', () => location.reload())
+
+  start()
+</script>
+</body>
+</html>
