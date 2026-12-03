@@ -48,6 +48,7 @@
     .done.error { color: var(--red); background: #fbecea; }
     .retry { margin-top: 16px; padding: 12px 18px; border: 0; border-radius: 8px; color: #fff; background: var(--brand); font-size: 15px; font-weight: 700; }
     .field { display: block; margin-top: 14px; font-size: 13px; color: var(--sub); }
+    .field select { display: block; width: 100%; height: 44px; margin-top: 6px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: #fff; font-size: 16px; }
     .field input { display: block; width: 100%; height: 44px; margin-top: 6px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: #fff; font-size: 16px; }
     .why { margin-top: 14px; font-size: 12px; color: var(--sub); line-height: 1.7; }
     [hidden] { display: none !important; }
@@ -64,6 +65,7 @@
       <label class="field">名前（漢字・フルネーム）<input id="regName" autocomplete="name" maxlength="30" placeholder="例：山田 花子"></label>
       <label class="field">ふりがな<input id="regKana" maxlength="40" placeholder="例：やまだ はなこ"></label>
       <label class="field">生年月日<input id="regBirth" type="date" min="1930-01-01"></label>
+      <label class="field" id="regStoreField">働くお店<select id="regStore"></select></label>
       <p class="why">生年月日は、高校生の夜の勤務時間などのルールを守るために使います。見るのはお店の人だけです。</p>
       <button class="retry" id="regSend" type="button">登録する</button>
       <div class="done" id="regDone"></div>
@@ -132,20 +134,23 @@
   // はじめての人：名前・ふりがな・生年月日を登録する
   function showRegister() {
     $('title').textContent = 'はじめての登録'
-    $('lead').textContent = `${DATA.store || ''}　シフト希望を出す前に、1回だけ登録します`
+    $('lead').textContent = 'シフト希望を出す前に、1回だけ登録します'
+    // お店が決まっていない人（共通のリンクから来た人）は、お店を選ぶ
+    $('regStore').innerHTML = '<option value="">選んでください</option>' + (DATA.stores || []).map((store) => `<option>${store}</option>`).join('')
+    if (DATA.store) { $('regStore').value = DATA.store; $('regStoreField').hidden = true }
     $('register').hidden = false
   }
   $('regSend').addEventListener('click', async () => {
     const button = $('regSend')
     const box = $('regDone')
-    const name = $('regName').value.trim(), kana = $('regKana').value.trim(), birth = $('regBirth').value
-    const problem = name.replace(/\s/g, '').length < 2 ? '名前をフルネームで入れてください。' : !kana ? 'ふりがなを入れてください。' : !birth ? '生年月日を入れてください。' : ''
+    const name = $('regName').value.trim(), kana = $('regKana').value.trim(), birth = $('regBirth').value, store = $('regStore').value
+    const problem = name.replace(/\s/g, '').length < 2 ? '名前をフルネームで入れてください。' : !kana ? 'ふりがなを入れてください。' : !birth ? '生年月日を入れてください。' : !store ? '働くお店を選んでください。' : ''
     if (problem) { box.style.display = 'block'; box.className = 'done error'; box.textContent = problem; return }
-    if (!confirm(`${name}（${kana}）\n生年月日 ${birth.replace(/-/g, '/')}\n\nこの内容で登録します。あとから自分では直せません。よろしいですか？`)) return
+    if (!confirm(`${name}（${kana}）\n生年月日 ${birth.replace(/-/g, '/')}\nお店 ${store}\n\nこの内容で登録します。あとから自分では直せません。よろしいですか？`)) return
     button.disabled = true
     button.textContent = '登録中…'
     try {
-      DATA = await call('register', { invite: inviteCode(), name, kana, birth })
+      DATA = await call('register', { invite: inviteCode(), name, kana, birth, store })
       $('register').hidden = true
       render()
     } catch (error) {
