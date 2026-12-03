@@ -288,7 +288,7 @@
         done('')
       }))
       const openMore = () => {
-        more.innerHTML = `<div class="mini">時間・メモ</div><label>出勤 <input type="time" step="1800" class="start"></label><label>退勤 <input type="time" step="1800" class="end"></label><input type="text" class="memo" maxlength="100" placeholder="メモ（例：授業のあと）">`
+        more.innerHTML = `<div class="mini">時間入力・メモ</div><label>出勤 <input type="time" step="1800" class="start"></label><label>退勤 <input type="time" step="1800" class="end"></label><input type="text" class="memo" maxlength="100" placeholder="メモ（例：授業のあと）">`
         const startInput = more.querySelector('.start'), endInput = more.querySelector('.end'), memoInput = more.querySelector('.memo')
         startInput.value = (state[key] && state[key].start) || ''
         endInput.value = (state[key] && state[key].end) || ''
