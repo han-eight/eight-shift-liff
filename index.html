@@ -112,9 +112,13 @@
       <div class="bulkKinds" id="bulkKinds">
         <button type="button" data-kind="A">A</button><button type="button" data-kind="B">B</button><button type="button" data-kind="AB">AB</button><button type="button" data-kind="休み">休み</button><button type="button" data-kind="">消す</button>
       </div>
-      <div class="bulkNote" id="bulkNote">祝日は「祝」を選んだときだけ入ります。入れたあと、1日ずつ直せます。</div>
+      <div class="bulkNote" id="bulkNote">祝日は「祝」を選んだときだけ入ります。入れたあと、下の「個別に入れる・直す」で1日ずつ直せます。</div>
     </div>
-    <div class="card" id="days"></div>
+    <div class="card">
+      <div class="bulkTitle">個別に入れる・直す</div>
+      <div class="bulkStep">1日ずつ押して選びます。もう一度押すと取り消し。</div>
+      <div id="days"></div>
+    </div>
     <div class="done" id="done"></div>
   </div>
 </div>
@@ -292,7 +296,7 @@
       paintChips(); note('')
     }))
     const note = (text, ok) => {
-      $('bulkNote').textContent = text || '祝日は「祝」を選んだときだけ入ります。入れたあと、1日ずつ直せます。'
+      $('bulkNote').textContent = text || '祝日は「祝」を選んだときだけ入ります。入れたあと、下の「個別に入れる・直す」で1日ずつ直せます。'
       $('bulkNote').className = ok ? 'bulkNote ok' : 'bulkNote'
     }
     $('bulkKinds').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
