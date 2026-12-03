@@ -57,6 +57,8 @@
     .field input[type="date"]::-webkit-calendar-picker-indicator { margin: 0; }
     .field select { background-image: linear-gradient(45deg, transparent 50%, var(--sub) 50%), linear-gradient(135deg, var(--sub) 50%, transparent 50%); background-position: calc(100% - 18px) 19px, calc(100% - 13px) 19px; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 32px; }
     .why { margin-top: 14px; font-size: 12px; color: var(--sub); line-height: 1.7; }
+    .friend { background: #effaf2; border-color: #bfe5c9; }
+    .friendBtn { display: inline-block; margin-top: 10px; padding: 10px 16px; border-radius: 8px; color: #fff; background: #06c755; font-size: 14px; font-weight: 700; text-decoration: none; }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -78,6 +80,10 @@
     </div>
   </div>
   <div id="form" hidden>
+    <div class="card friend" id="friend" hidden>
+      <div class="sub">公式LINE「EIGHT SHIFT」を友だちに追加すると、下のメニューからいつでもこの画面を開けます。</div>
+      <a class="friendBtn" href="https://line.me/R/ti/p/@613vvyba">公式LINEを友だち追加</a>
+    </div>
     <div class="card">
       <div class="sub">出られる日は A・B・AB を、休みたい日は「休み」を押してください。<strong>何も押さない日は「出られる」として扱います。</strong></div>
       <div class="legend" id="legend"></div>
@@ -167,6 +173,16 @@
     }
   })
 
+  // 公式LINEをまだ友だち追加していない人にだけ、追加のボタンを出す（むりには追加させない）
+  async function showFriendHint() {
+    try {
+      const friendship = await liff.getFriendship()
+      $('friend').hidden = !!friendship.friendFlag
+    } catch (error) {
+      $('friend').hidden = true
+    }
+  }
+
   function render() {
     Object.keys(DATA.existing).forEach((date) => { const row = DATA.existing[date]; state[date] = { kind: row.kind, start: row.start, end: row.end, memo: row.memo } })
     $('title').textContent = `${DATA.name}さんのシフト希望`
@@ -174,6 +190,7 @@
     $('legend').innerHTML = `<span>A ${DATA.times.A.join('〜')}</span><span>B ${DATA.times.B.join('〜')}</span><span>AB 通し</span>`
     $('form').hidden = false
     $('bar').hidden = false
+    showFriendHint()
     const days = $('days')
     DATA.dates.forEach((key) => {
       const day = new Date(`${key}T12:00:00`).getDay()
