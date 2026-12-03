@@ -60,6 +60,20 @@
     .field select { background-image: linear-gradient(45deg, transparent 50%, var(--sub) 50%), linear-gradient(135deg, var(--sub) 50%, transparent 50%); background-position: calc(100% - 18px) 19px, calc(100% - 13px) 19px; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 32px; }
     .why { margin-top: 14px; font-size: 12px; color: var(--sub); line-height: 1.7; }
     .friendBtn { display: inline-block; margin-top: 16px; padding: 10px 16px; border-radius: 8px; color: #fff; background: #06c755; font-size: 14px; font-weight: 700; text-decoration: none; }
+    .bulkTitle { font-size: 15px; font-weight: 700; }
+    .bulkStep { margin-top: 12px; font-size: 12px; color: var(--sub); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .chips button { min-width: 44px; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 18px; color: var(--ink); background: #fff; font-size: 14px; font-weight: 700; }
+    .chips button.on { color: #fff; background: var(--brand); border-color: var(--brand); }
+    .chips .preset { color: var(--brand); border-color: var(--brand); }
+    .bulkKinds { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 6px; }
+    .bulkKinds button { height: 40px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: #fff; font-size: 14px; font-weight: 700; }
+    .bulkKinds button[data-kind="A"] { background: var(--a); border-color: #e7aa77; }
+    .bulkKinds button[data-kind="B"] { background: var(--b); border-color: #75ace3; }
+    .bulkKinds button[data-kind="AB"] { background: var(--ab); border-color: #dc73ad; }
+    .bulkKinds button[data-kind="休み"] { background: var(--off); border-color: #9aa5a3; color: var(--red); }
+    .bulkNote { margin-top: 8px; font-size: 12px; color: var(--sub); min-height: 1em; }
+    .bulkNote.ok { color: #1d6674; font-weight: 700; }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -85,6 +99,21 @@
       <div class="sub">出られる日は A・B・AB を、休みたい日は「休み」を押してください。<strong>何も押さない日は「出られる」として扱います。</strong></div>
       <div class="legend" id="legend"></div>
     </div>
+    <div class="card" id="bulk">
+      <div class="bulkTitle">まとめて入れる</div>
+      <div class="bulkStep">① どの日に（いくつでも選べます）</div>
+      <div class="chips" id="bulkPresets">
+        <button type="button" class="preset" data-days="1,2,3,4,5">平日</button>
+        <button type="button" class="preset" data-days="0,6,h">土日祝</button>
+        <button type="button" class="preset" data-days="0,1,2,3,4,5,6,h">全部</button>
+      </div>
+      <div class="chips" id="bulkDays"></div>
+      <div class="bulkStep">② 何を入れる</div>
+      <div class="bulkKinds" id="bulkKinds">
+        <button type="button" data-kind="A">A</button><button type="button" data-kind="B">B</button><button type="button" data-kind="AB">AB</button><button type="button" data-kind="休み">休み</button><button type="button" data-kind="">消す</button>
+      </div>
+      <div class="bulkNote" id="bulkNote">祝日は「祝」を選んだときだけ入ります。入れたあと、1日ずつ直せます。</div>
+    </div>
     <div class="card" id="days"></div>
     <div class="done" id="done"></div>
   </div>
@@ -94,6 +123,7 @@
   const week = ['日', '月', '火', '水', '木', '金', '土']
   const kinds = ['A', 'B', 'AB', '休み']
   const state = {}
+  const painters = {}
   let DATA = null
   const $ = (id) => document.getElementById(id)
   const md = (key) => `${Number(key.slice(5, 7))}/${Number(key.slice(8))}`
@@ -239,9 +269,48 @@
         paint()
       }
       more.querySelector('.toggle').addEventListener('click', openMore)
+      painters[key] = paint
       if (state[key] && (state[key].memo || (state[key].start && ![DATA.times.A[0], DATA.times.B[0]].includes(state[key].start)))) openMore()
       paint()
     })
+    setupBulk()
+  }
+
+  // まとめて入れる：曜日（と祝日）を選んで、A・B・AB・休み・消す を押す
+  function setupBulk() {
+    const picked = new Set()
+    const order = [1, 2, 3, 4, 5, 6, 0, 'h']
+    const label = (d) => d === 'h' ? '祝' : week[d]
+    $('bulkDays').innerHTML = order.map((d) => `<button type="button" data-day="${d}">${label(d)}</button>`).join('')
+    const paintChips = () => $('bulkDays').querySelectorAll('button').forEach((b) => b.classList.toggle('on', picked.has(b.dataset.day)))
+    $('bulkDays').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+      picked.has(b.dataset.day) ? picked.delete(b.dataset.day) : picked.add(b.dataset.day)
+      paintChips(); note('')
+    }))
+    $('bulkPresets').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+      picked.clear(); b.dataset.days.split(',').forEach((d) => picked.add(d))
+      paintChips(); note('')
+    }))
+    const note = (text, ok) => {
+      $('bulkNote').textContent = text || '祝日は「祝」を選んだときだけ入ります。入れたあと、1日ずつ直せます。'
+      $('bulkNote').className = ok ? 'bulkNote ok' : 'bulkNote'
+    }
+    $('bulkKinds').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+      if (!picked.size) { note('先に①で曜日を選んでください。'); return }
+      const kind = b.dataset.kind
+      const targets = DATA.dates.filter((key) => {
+        const holiday = DATA.holidays.includes(key)
+        return picked.has(holiday ? 'h' : String(new Date(`${key}T12:00:00`).getDay()))
+      })
+      targets.forEach((key) => {
+        if (!kind) delete state[key]
+        else state[key] = Object.assign({}, state[key], { kind })
+        painters[key] && painters[key]()
+      })
+      const names = order.filter((d) => picked.has(String(d))).map(label).join('・')
+      note(targets.length ? `${names} の ${targets.length}日を「${kind || '何も押していない'}」にしました。` : 'その曜日の日はありません。', targets.length > 0)
+      done('')
+    }))
   }
 
   function updateCount() {
