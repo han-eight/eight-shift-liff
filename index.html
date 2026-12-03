@@ -57,8 +57,7 @@
     .field input[type="date"]::-webkit-calendar-picker-indicator { margin: 0; }
     .field select { background-image: linear-gradient(45deg, transparent 50%, var(--sub) 50%), linear-gradient(135deg, var(--sub) 50%, transparent 50%); background-position: calc(100% - 18px) 19px, calc(100% - 13px) 19px; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 32px; }
     .why { margin-top: 14px; font-size: 12px; color: var(--sub); line-height: 1.7; }
-    .friend { background: #effaf2; border-color: #bfe5c9; }
-    .friendBtn { display: inline-block; margin-top: 10px; padding: 10px 16px; border-radius: 8px; color: #fff; background: #06c755; font-size: 14px; font-weight: 700; text-decoration: none; }
+    .friendBtn { display: inline-block; margin-top: 16px; padding: 10px 16px; border-radius: 8px; color: #fff; background: #06c755; font-size: 14px; font-weight: 700; text-decoration: none; }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -66,7 +65,7 @@
 <div class="wrap">
   <h1 id="title">EIGHT SHIFT 希望提出</h1>
   <p class="sub" id="lead">読み込んでいます…</p>
-  <div id="message" hidden><p class="sub" id="messageText"></p><button class="retry" id="retry" hidden>もう一度開く</button></div>
+  <div id="message" hidden><p class="sub" id="messageText"></p><button class="retry" id="retry" hidden>もう一度開く</button><a class="friendBtn" id="gateFriend" href="https://line.me/R/ti/p/@613vvyba" hidden>公式LINEを友だち追加</a></div>
   <div id="register" hidden>
     <div class="card">
       <div class="sub">はじめに、あなたのことを教えてください。<strong>あだ名ではなく、本名のフルネーム</strong>で入れてください。登録は最初の1回だけです。</div>
@@ -80,10 +79,6 @@
     </div>
   </div>
   <div id="form" hidden>
-    <div class="card friend" id="friend" hidden>
-      <div class="sub">公式LINE「EIGHT SHIFT」を友だちに追加すると、下のメニューからいつでもこの画面を開けます。</div>
-      <a class="friendBtn" href="https://line.me/R/ti/p/@613vvyba">公式LINEを友だち追加</a>
-    </div>
     <div class="card">
       <div class="sub">出られる日は A・B・AB を、休みたい日は「休み」を押してください。<strong>何も押さない日は「出られる」として扱います。</strong></div>
       <div class="legend" id="legend"></div>
@@ -119,6 +114,7 @@
     $('message').hidden = false
     $('messageText').textContent = text
     $('retry').hidden = !canRetry
+    $('gateFriend').hidden = true
   }
 
   // Google の受け付けプログラムとやりとりする（text/plain で送ると、ブラウザの事前確認がいらない）
@@ -137,6 +133,7 @@
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return }
       DATA = await call('load', { invite: inviteCode() })
       if (DATA.needsProfile) showRegister()
+      else if (!(await isFriend())) showFriendGate()
       else render()
     } catch (error) {
       showMessage('うまく開けませんでした', error.message || String(error), true)
@@ -164,6 +161,9 @@
     try {
       DATA = await call('register', { invite: inviteCode(), name, kana, birth, store })
       $('register').hidden = true
+      // 登録できたら、公式LINEをまだ友だち追加していない人は、そのまま友だち追加の画面へ
+      // （追加したあとは、公式LINEのメニュー「シフト希望を出す」から希望の画面に戻れる）
+      if (!(await isFriend())) { showFriendGate('登録できました'); location.href = FRIEND_URL; return }
       render()
     } catch (error) {
       box.style.display = 'block'; box.className = 'done error'; box.textContent = error.message || String(error)
@@ -174,13 +174,15 @@
   })
 
   // 公式LINEをまだ友だち追加していない人にだけ、追加のボタンを出す（むりには追加させない）
-  async function showFriendHint() {
-    try {
-      const friendship = await liff.getFriendship()
-      $('friend').hidden = !!friendship.friendFlag
-    } catch (error) {
-      $('friend').hidden = true
-    }
+  const FRIEND_URL = 'https://line.me/R/ti/p/@613vvyba'
+  // わからないとき（LINEの外で開いたなど）は「友だち」として扱い、ボタンも移動も出さない
+  async function isFriend() {
+    try { return !!(await liff.getFriendship()).friendFlag } catch (error) { return true }
+  }
+  // 締め切りのお知らせを届けるため、公式LINEの友だち追加は必須。追加するまで希望の画面は出さない
+  function showFriendGate(title) {
+    showMessage(title || 'あと1つだけ', '公式LINE「EIGHT SHIFT」を友だち追加してください。締め切りのお知らせなどがここに届きます。追加したら、トークの下のメニュー「シフト希望を出す」から希望を出せます。', false)
+    $('gateFriend').hidden = false
   }
 
   function render() {
@@ -190,7 +192,6 @@
     $('legend').innerHTML = `<span>A ${DATA.times.A.join('〜')}</span><span>B ${DATA.times.B.join('〜')}</span><span>AB 通し</span>`
     $('form').hidden = false
     $('bar').hidden = false
-    showFriendHint()
     const days = $('days')
     DATA.dates.forEach((key) => {
       const day = new Date(`${key}T12:00:00`).getDay()
