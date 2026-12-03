@@ -97,13 +97,16 @@
   const md = (key) => `${Number(key.slice(5, 7))}/${Number(key.slice(8))}`
 
   // 招待コード：ふつうは ?invite=… で来る。LIFF の都合で liff.state の中に入って来ることもある
-  function inviteCode() {
+  function urlParam(name) {
     const params = new URLSearchParams(location.search)
-    if (params.get('invite')) return params.get('invite')
+    if (params.get(name)) return params.get(name)
     const inner = params.get('liff.state')
-    if (inner) return new URLSearchParams(inner.replace(/^[^?]*\?/, '')).get('invite') || ''
+    if (inner) return new URLSearchParams(inner.replace(/^[^?]*\?/, '')).get(name) || ''
     return ''
   }
+  const inviteCode = () => urlParam('invite')
+  // 公式LINEのメニュー「シフト希望を出す」から開いたとき（リッチメニューのURLに ?from=menu を付けてある）
+  const fromMenu = () => urlParam('from') === 'menu'
 
   function showMessage(title, text, canRetry) {
     $('title').textContent = title
@@ -132,7 +135,12 @@
       await liff.init({ liffId: LIFF_ID })
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return }
       DATA = await call('load', { invite: inviteCode() })
-      if (DATA.needsProfile) showRegister()
+      if (DATA.needsProfile) {
+        // はじめての人：共通のリンクから来たら、まず公式LINEへ（あいさつのメッセージとメニューから登録してもらう）
+        if (fromMenu()) showRegister()
+        else if (!(await isFriend())) { showFriendGate(); location.href = FRIEND_URL }
+        else { showMessage('公式LINEに移ります', '公式LINE「EIGHT SHIFT」のトークの下にあるメニュー「シフト希望を出す」から、登録とシフト希望の提出をしてください。', false); location.href = CHAT_URL }
+      }
       else if (!(await isFriend())) showFriendGate()
       else render()
     } catch (error) {
@@ -175,6 +183,7 @@
 
   // 公式LINEをまだ友だち追加していない人にだけ、追加のボタンを出す（むりには追加させない）
   const FRIEND_URL = 'https://line.me/R/ti/p/@613vvyba'
+  const CHAT_URL = 'https://line.me/R/oaMessage/@613vvyba/'
   // わからないとき（LINEの外で開いたなど）は「友だち」として扱い、ボタンも移動も出さない
   async function isFriend() {
     try { return !!(await liff.getFriendship()).friendFlag } catch (error) { return true }
