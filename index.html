@@ -88,6 +88,10 @@
     .dayCustoms button.on { background: #f1ecfa; border-color: #7b62b3; box-shadow: inset 0 0 0 1px #7b62b3; }
     .timeTag { display: block; margin-top: 4px; padding: 2px 4px; border-radius: 4px; background: #f1ecfa; font-size: 11px; font-style: normal; font-weight: 700; color: #4b3a78; line-height: 1.3; }
     .timeTag:empty { display: none; }
+    .noWish { border-color: #b9d6cf; background: #f3faf7; }
+    .noWishBtn { width: 100%; margin-top: 10px; padding: 13px 14px; border: 2px solid var(--brand); border-radius: 8px; color: var(--brand); background: #fff; font-size: 16px; font-weight: 700; }
+    .noWishBtn:disabled { opacity: .6; }
+    .noWishState { margin-top: 10px; padding: 9px 12px; border-radius: 8px; color: #fff; background: var(--brand); font-size: 14px; font-weight: 700; }
     .resetAll { margin-top: 12px; padding: 8px 14px; border: 1px solid #e3b4ad; border-radius: 6px; color: var(--red); background: #fff; font-size: 13px; font-weight: 700; }
     .bulkNote { margin-top: 8px; font-size: 12px; color: var(--sub); min-height: 1em; }
     .bulkNote.ok { color: #1d6674; font-weight: 700; }
@@ -115,6 +119,12 @@
     <div class="card">
       <div class="sub">出られる日は A・B・AB を、休みたい日は「休み」を押してください。<strong>何も押さない日は「出られる」として扱います。</strong></div>
       <div class="legend" id="legend"></div>
+    </div>
+    <div class="card noWish">
+      <div class="bulkTitle">特に希望がない人</div>
+      <div class="sub">「希望なし」は、<strong>出たくないという意味ではなく、シフトは店長にまかせる</strong>という意味です。このボタンを押すだけで提出が終わります。</div>
+      <div class="noWishState" id="noWishState" hidden>今は「希望なし（店長にまかせる）」で提出ずみです</div>
+      <button type="button" class="noWishBtn" id="noWishSend">希望なしで送信する</button>
     </div>
     <div class="card" id="bulk">
       <div class="bulkTitle">まとめて入れる</div>
@@ -261,7 +271,10 @@
   }
 
   function render() {
-    Object.keys(DATA.existing).forEach((date) => { const row = DATA.existing[date]; state[date] = { kind: row.kind, start: row.start, end: row.end, memo: row.memo } })
+    // 「希望なし（店長にまかせる）」で出した日は、何も押していない日として出す（上に「提出ずみ」と出す）
+    const existingDates = Object.keys(DATA.existing)
+    $('noWishState').hidden = !(existingDates.length && existingDates.every((date) => DATA.existing[date].kind === '希望なし'))
+    existingDates.forEach((date) => { const row = DATA.existing[date]; if (row.kind === '希望なし') return; state[date] = { kind: row.kind, start: row.start, end: row.end, memo: row.memo } })
     $('title').textContent = `${DATA.name}さんのシフト希望`
     $('lead').textContent = `${DATA.store}　${md(DATA.period.start)}〜${md(DATA.period.end)}　締め切り ${md(DATA.deadline)}（締め切りまでは何回でも直せます）`
     $('legend').innerHTML = `<span>A ${DATA.times.A.join('〜')}</span><span>B ${DATA.times.B.join('〜')}</span><span>AB 通し</span>`
@@ -447,12 +460,35 @@
     try {
       const entries = Object.keys(state).map((date) => Object.assign({ date }, state[date]))
       const result = await call('save', { entries })
+      $('noWishState').hidden = true
       done(`送信しました（${result.savedAt}）。締め切りまでは、また開いて直せます。`)
     } catch (error) {
       done(`送れませんでした：${error.message || error}`, true)
     } finally {
       button.disabled = false
       button.textContent = '送信する'
+      window.scrollTo(0, document.body.scrollHeight)
+    }
+  })
+  // 希望なし（店長にまかせる）：入れたものを消して、その期間を「希望なし」として送る
+  $('noWishSend').addEventListener('click', async () => {
+    const button = $('noWishSend')
+    if (!confirm('この期間は「希望なし（店長にまかせる）」で送信します。\n下に入れたもの（パターン・時間・メモ）は消えます。よろしいですか？')) return
+    button.disabled = true
+    button.textContent = '送信中…'
+    try {
+      const result = await call('save', { entries: [], noWish: true })
+      Object.keys(state).forEach((key) => { delete state[key] })
+      document.querySelectorAll('.more .memo').forEach((input) => { input.value = '' })
+      Object.values(painters).forEach((paint) => paint())
+      updateCount()
+      $('noWishState').hidden = false
+      done(`「希望なし（店長にまかせる）」で送信しました（${result.savedAt}）。締め切りまでは、また開いて直せます。`)
+    } catch (error) {
+      done(`送れませんでした：${error.message || error}`, true)
+    } finally {
+      button.disabled = false
+      button.textContent = '希望なしで送信する'
       window.scrollTo(0, document.body.scrollHeight)
     }
   })
